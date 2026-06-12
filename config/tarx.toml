@@ -1,0 +1,5 @@
+# Defaults for bin/tarx.
+[tarx]
+dry_run = false
+verbose = false
+default_dest = "."
