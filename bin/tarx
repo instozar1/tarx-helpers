@@ -1,0 +1,92 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+# shellcheck source=../lib/tarx.sh
+. "$SCRIPT_DIR/../lib/tarx.sh"
+
+usage() {
+  cat <<'USAGE'
+usage: tarx [options] <command> [args]
+
+commands:
+  create ARCHIVE PATH...      create archive from relative paths
+  list ARCHIVE                list members after path validation
+  extract ARCHIVE [DEST]      extract into DEST (default .)
+
+options:
+  --config FILE               load defaults from a TOML file
+  --dry-run                   print the tar action only
+  -v, --verbose               print progress
+  -h, --help                  show this help
+USAGE
+}
+
+CONFIG_FILE=""
+DRY_RUN=false
+VERBOSE=false
+DEFAULT_DEST="."
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --config)
+      [[ $# -ge 2 ]] || die "missing value for --config"
+      CONFIG_FILE=$2
+      shift 2
+      ;;
+    --dry-run)
+      DRY_RUN=true
+      shift
+      ;;
+    -v|--verbose)
+      VERBOSE=true
+      shift
+      ;;
+    -h|--help)
+      usage
+      exit 0
+      ;;
+    --)
+      shift
+      break
+      ;;
+    -*)
+      die "unknown option: $1"
+      ;;
+    *)
+      break
+      ;;
+  esac
+done
+
+if [[ -n $CONFIG_FILE ]]; then
+  load_config "$CONFIG_FILE"
+fi
+
+[[ $# -ge 1 ]] || { usage >&2; exit 2; }
+
+command=$1
+shift
+
+case "$command" in
+  create)
+    [[ $# -ge 2 ]] || die "create needs ARCHIVE and at least one PATH"
+    archive=$1
+    shift
+    create_archive "$archive" "$@"
+    ;;
+  list)
+    [[ $# -eq 1 ]] || die "list needs exactly one ARCHIVE"
+    list_archive "$1"
+    ;;
+  extract)
+    [[ $# -ge 1 && $# -le 2 ]] || die "extract needs ARCHIVE and optional DEST"
+    archive=$1
+    shift
+    dest=${1:-$DEFAULT_DEST}
+    extract_archive "$archive" "$dest"
+    ;;
+  *)
+    die "unknown command: $command"
+    ;;
+esac
